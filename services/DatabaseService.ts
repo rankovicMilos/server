@@ -121,14 +121,13 @@ export default class DatabaseService {
   async createMedicalData(
     medicalData: Omit<
       TablesInsert<"patient_medical_data">,
-      "id" | "createdAt" | "updatedAt"
+      "createdAt" | "updatedAt"
     >,
   ): Promise<PatientMedicalData> {
     const now = new Date().toISOString();
     const { data, error } = await this.supabase
       .from("patient_medical_data")
       .insert({
-        id: randomUUID(),
         ...medicalData,
         createdAt: now,
         updatedAt: now,

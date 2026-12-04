@@ -129,10 +129,13 @@ export type Database = {
       patient_medical_data: {
         Row: {
           bleedingDisorders: string
+          allergies: string | null
+          anesthesia: string | null
           bleedsLongerAfterCuts: string
           bronchialAsthma: boolean
           chronicDiseases: string
           cigarettesPerDay: number
+          consentAcceptedAt: string | null
           createdAt: string
           currentMedications: string
           dateOfBirth: string | null
@@ -158,10 +161,13 @@ export type Database = {
         }
         Insert: {
           bleedingDisorders?: string
+          allergies?: string | null
+          anesthesia?: string | null
           bleedsLongerAfterCuts?: string
           bronchialAsthma?: boolean
           chronicDiseases?: string
           cigarettesPerDay?: number
+          consentAcceptedAt?: string | null
           createdAt?: string
           currentMedications?: string
           dateOfBirth?: string | null
@@ -187,10 +193,13 @@ export type Database = {
         }
         Update: {
           bleedingDisorders?: string
+          allergies?: string | null
+          anesthesia?: string | null
           bleedsLongerAfterCuts?: string
           bronchialAsthma?: boolean
           chronicDiseases?: string
           cigarettesPerDay?: number
+          consentAcceptedAt?: string | null
           createdAt?: string
           currentMedications?: string
           dateOfBirth?: string | null

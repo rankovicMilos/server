@@ -34,10 +34,10 @@ export default class EmailController {
       );
       return res.json(result);
     } catch (error) {
+      console.error("Error saving medical form:", error);
       return res.status(500).json({
         success: false,
-        message: "Failed to send email",
-        error: (error as Error).message,
+        message: "The form could not be saved. Please tell the reception.",
       });
     }
   }
