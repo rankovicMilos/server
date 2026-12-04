@@ -234,6 +234,9 @@ async function main() {
   const html = EmailTemplate({ data: intake({ firstName: "<a href=x>", city: "<b>" }) });
   assert(!html.includes("<a href=x>") && !html.includes("<b>") && html.includes("&#60;a href=x&#62;"));
 
+  const minor = EmailTemplate({ data: intake({ dateOfBirth: "2020-01-01", contactPersonName: "O'Neil", contactPersonRelationship: "parent" }) });
+  assert(minor.includes("Signed by O&#39;Neil") && !minor.includes("&#38;"), "escaped once");
+
   // --- over HTTP: what the forms receive
   process.env.CLINIC_ALLOWED_IPS = "127.0.0.1";
   const app = express();

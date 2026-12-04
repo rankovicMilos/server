@@ -192,7 +192,7 @@ export function EmailTemplate(props: EmailTemplateProps) {
           </h2>
           ${
             data.contactPersonName && isUnder18(data.dateOfBirth)
-              ? `<p style="color: #333333; font-size: 14px;">Signed by ${escapeHtml(data.contactPersonName)} (${escapeHtml(data.contactPersonRelationship)})</p>`
+              ? `<p style="color: #333333; font-size: 14px;">Signed by ${data.contactPersonName} (${data.contactPersonRelationship})</p>`
               : ""
           }
 
