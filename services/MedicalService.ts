@@ -62,6 +62,8 @@ export default class MedicalService {
     const patient = readPatient(formData);
     const submissionId = readSubmissionId(formData);
     if (formData.consentAccepted !== true) invalid(["consentAccepted"]);
+    // otherwise an unreadable number would be stored as 0, which reads as "does not smoke"
+    if (!/^\d{0,3}$/.test(String(formData.cigarettes ?? ""))) invalid(["cigarettes"]);
     const { buffer, contentType } = readSignature(formData);
     const record = toMedicalData(formData);
 

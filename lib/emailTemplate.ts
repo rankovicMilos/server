@@ -25,7 +25,7 @@ function contactPersonSection(data: EmailFormData) {
       ([label, value]) => `
               <tr>
                 <td style="padding: 12px 0; border-bottom: 1px solid #e0e0e0; color: #736661; font-size: 14px; width: 40%; font-weight: 400;">${label}</td>
-                <td style="padding: 12px 0; border-bottom: 1px solid #e0e0e0; color: #333333; font-size: 14px; font-weight: 300;">${escapeHtml(value)}</td>
+                <td style="padding: 12px 0; border-bottom: 1px solid #e0e0e0; color: #333333; font-size: 14px; font-weight: 300;">${value}</td>
               </tr>`,
     )
     .join("");
@@ -39,7 +39,14 @@ function contactPersonSection(data: EmailFormData) {
         </div>`;
 }
 
-export function EmailTemplate({ data }: EmailTemplateProps) {
+export function EmailTemplate(props: EmailTemplateProps) {
+  // Everything typed into the form is escaped once, here.
+  const data = Object.fromEntries(
+    Object.entries(props.data).map(([key, value]) => [
+      key,
+      typeof value === "string" ? escapeHtml(value) : value,
+    ]),
+  ) as unknown as EmailTemplateProps["data"];
   return `
     <div style="font-family: 'Inter', 'Helvetica Neue', 'Segoe UI', -apple-system, BlinkMacSystemFont, Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; font-weight: 300;">
       <!-- Header -->

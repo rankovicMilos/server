@@ -7,6 +7,7 @@ import { request } from "http";
 import { AddressInfo } from "net";
 import { PGlite } from "@electric-sql/pglite";
 import EmailController from "../controllers/EmailController";
+import { EmailTemplate } from "../lib/emailTemplate";
 import setupEmailRoutes from "../routes/emailRoutes";
 import DatabaseService from "../services/DatabaseService";
 import MedicalService, { toMedicalData } from "../services/MedicalService";
@@ -16,8 +17,10 @@ const text = (...names: string[]) => names.map((n) => `"${n}" text not null defa
 const flag = (...names: string[]) => names.map((n) => `"${n}" boolean not null default false`).join(",");
 // The tables as they were before the linking migrations; Supabase grants functions to everyone by default.
 const BASE = `
-create role anon; create role authenticated; create role service_role;
+create role anon; create role authenticated; create role service_role bypassrls;
+grant usage on schema public to anon, authenticated, service_role;
 alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
 create table patients(id text primary key, "firstName" text not null, "lastName" text not null, email text, phone text,
   "dateOfBirth" timestamp, "createdAt" timestamp not null default current_timestamp, "updatedAt" timestamp not null,
   "isActive" boolean not null default true, city text not null, country text not null, "isHipaaConsent" boolean not null,
@@ -84,9 +87,10 @@ async function main() {
     city: "Town", country: "RS", zipCode: "11000", emergencyContactName: "E", emergencyContactPhone: "0602",
     emergencyContactRelationship: "friend",
   };
+  const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==";
   const intake = (extra: object = {}) => ({
     ...adult, gender: "male", hearAboutUs: "google", referralDetails: "", hipaaConsent: true, treatmentConsent: false,
-    signature: "data:image/png;base64,AAAA", submissionId: id(), ...extra,
+    signature: png, submissionId: id(), ...extra,
   }) as any;
   const search = (firstName: string, lastName: string, dateOfBirth = "1990-05-05", ip = "1.1.1.1") =>
     patients.search(ip, { firstName, lastName, dateOfBirth }) as Promise<any>;
@@ -104,6 +108,10 @@ async function main() {
   await rejectsFields(patients.processPatientRegistration(intake({ signature: "data:text/html;base64,AAAA" })), "signature");
   await rejectsFields(patients.processPatientRegistration(intake({ submissionId: "" })), "submissionId");
   await rejectsFields(medical.processMedicalFormSubmission(intake({ consentAccepted: false })), "consentAccepted");
+  await rejectsFields(patients.processPatientRegistration(intake({ signature: "data:image/png;base64,AAAA" })), "signature");
+  await rejectsFields(patients.processPatientRegistration(intake({ hipaaConsent: false, gender: "", hearAboutUs: undefined })), "hipaaConsent", "gender", "hearAboutUs");
+  await rejectsFields(patients.processPatientRegistration(intake({ zipCode: 11000 })), "zipCode");
+  await rejectsFields(medical.processMedicalFormSubmission(intake({ consentAccepted: true, cigarettes: "ten" })), "cigarettes");
   assert.strictEqual(uploads.length + (await count("patients")), 0);
 
   // --- a failed signature upload saves nothing
@@ -138,6 +146,16 @@ async function main() {
   assert.strictEqual(await count("patient_intake"), 1);
   assert.strictEqual(await count("patient_documents"), 2);
 
+  // --- the earlier intake answers are kept in the audit log; an old retry changes nothing
+  assert.strictEqual((await one(`select "oldValues"->>'referralChannel' v from patient_audit_logs where "tableName" = 'patient_intake'`)).v, "google");
+  assert.strictEqual((await patients.processPatientRegistration(first)).duplicate, true);
+  assert.strictEqual((await one(`select phone v from patients`)).v, "0999");
+  // --- the same id with another person's details is refused, not reported as saved
+  await assert.rejects(patients.processPatientRegistration({ ...first, firstName: "Someone" }), (e: any) => e.body.status === "resubmit");
+
+  // --- curly and straight apostrophes are the same name
+  assert.strictEqual((await one(`select name_key('O’Neil') = name_key('o''neil') v`)).v, true);
+
   // --- contact person is kept unless removal is asked for
   const contact = { contactPersonName: "C", contactPersonRelationship: "parent", contactPersonPhone: "1", contactPersonEmail: "c@example.com" };
   await patients.processPatientRegistration(intake(contact));
@@ -157,6 +175,7 @@ async function main() {
   await medical.processMedicalFormSubmission(form);
   await medical.processMedicalFormSubmission(form);
   assert.strictEqual(await count("patient_medical_data"), 1);
+  await assert.rejects(medical.processMedicalFormSubmission({ ...form, lastName: "Other" }), (e: any) => e.body.status === "resubmit");
   const record = await one(`select * from patient_medical_data`);
   for (const [column, value] of Object.entries(toMedicalData(form))) {
     if (column === "consentAcceptedAt") assert(record[column]);
@@ -205,6 +224,15 @@ async function main() {
       assert.strictEqual((await one(`select has_function_privilege('${role}', 'public.${signature}', 'execute') p`)).p, allowed, `${role} ${signature}`);
     }
   }
+
+  // --- the smoke test for the real database passes, leaves nothing behind
+  const rows = (await count("patients")) + (await count("patient_medical_data")) + (await count("patient_audit_logs"));
+  await assert.rejects(pg.exec(fs.readFileSync("migrations/2026-12-06-linking-smoke-test.sql", "utf8")), /SMOKE TEST PASSED/);
+  assert.strictEqual((await count("patients")) + (await count("patient_medical_data")) + (await count("patient_audit_logs")), rows);
+
+  // --- typed values reach the staff e-mail as text
+  const html = EmailTemplate({ data: intake({ firstName: "<a href=x>", city: "<b>" }) });
+  assert(!html.includes("<a href=x>") && !html.includes("<b>") && html.includes("&#60;a href=x&#62;"));
 
   // --- over HTTP: what the forms receive
   process.env.CLINIC_ALLOWED_IPS = "127.0.0.1";

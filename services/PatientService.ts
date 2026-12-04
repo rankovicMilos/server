@@ -4,6 +4,7 @@ import DatabaseService from "./DatabaseService";
 import {
   FormError,
   readIdentity,
+  readIntake,
   readPatient,
   readSignature,
   readSubmissionId,
@@ -26,6 +27,7 @@ export default class PatientService {
 
   async processPatientRegistration(formData: EmailFormData) {
     const patient = readPatient(formData);
+    const intake = readIntake(formData);
     const submissionId = readSubmissionId(formData);
     const { buffer, contentType } = readSignature(formData);
 
@@ -38,13 +40,7 @@ export default class PatientService {
     return this.db.saveIntake({
       p_submission_id: submissionId,
       p_patient: patient,
-      p_intake: {
-        gender: formData.gender || null,
-        referralChannel: formData.hearAboutUs || "",
-        referralChannelDetails: formData.referralDetails || "",
-        isHipaaConsent: formData.hipaaConsent === true,
-        isTermsAccepted: formData.treatmentConsent === true,
-      },
+      p_intake: intake,
       p_document: { fileName, filePath, fileType: contentType, fileSize: buffer.length },
     });
   }

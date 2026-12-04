@@ -77,6 +77,12 @@ export default class DatabaseService {
         message: "Please go to the reception.",
       });
     }
+    if (error?.message.includes("submission_reused")) {
+      throw new FormError(409, {
+        status: "resubmit",
+        message: "Please reload the form and send it again.",
+      });
+    }
     if (error) throw error;
     return data as { patientId: string; duplicate: boolean };
   }

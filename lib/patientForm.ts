@@ -46,7 +46,12 @@ export function readIdentity(input: any) {
 
 export function readPatient(input: any) {
   const identity = readIdentity(input);
-  const optional = (key: string) => text(input?.[key]);
+  const wrongType: string[] = [];
+  // a value of the wrong type must not quietly become an empty one
+  const optional = (key: string) => {
+    if (input?.[key] != null && typeof input[key] !== "string") wrongType.push(key);
+    return text(input?.[key]);
+  };
   const patient = {
     ...identity,
     email: optional("email"),
@@ -83,7 +88,7 @@ export function readPatient(input: any) {
     ...(needsContact ? contactFields : (["phone", "email"] as const)),
   ] as const;
 
-  const bad = new Set<string>(required.filter((key) => !patient[key]));
+  const bad = new Set<string>([...wrongType, ...required.filter((key) => !patient[key])]);
   for (const [key, value] of Object.entries(patient)) {
     if (typeof value === "string" && value.length > MAX_LENGTH) bad.add(key);
   }
@@ -103,10 +108,38 @@ export function readSubmissionId(input: any): string {
   return id;
 }
 
+/** The intake-only answers, held to the same requirements as the intake form. */
+export function readIntake(input: any) {
+  const gender = text(input?.gender);
+  const referralChannel = text(input?.hearAboutUs);
+  const referralChannelDetails = text(input?.referralDetails);
+  const bad: string[] = [];
+  if (!gender || gender.length > MAX_LENGTH) bad.push("gender");
+  if (!referralChannel || referralChannel.length > MAX_LENGTH) bad.push("hearAboutUs");
+  if (
+    (input?.referralDetails != null && typeof input.referralDetails !== "string") ||
+    referralChannelDetails.length > 1000
+  ) {
+    bad.push("referralDetails");
+  }
+  if (input?.hipaaConsent !== true) bad.push("hipaaConsent");
+  if (bad.length) invalid(bad);
+  return {
+    gender,
+    referralChannel,
+    referralChannelDetails,
+    isHipaaConsent: true,
+    isTermsAccepted: input.treatmentConsent === true, // the current form has no such checkbox
+  };
+}
+
+const PNG_HEADER = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
 export function readSignature(input: any) {
   const match = /^data:image\/png;base64,([A-Za-z0-9+/]+=*)$/.exec(text(input?.signature));
-  if (!match) invalid(["signature"]);
-  return { buffer: Buffer.from(match![1], "base64"), contentType: "image/png" };
+  const buffer = Buffer.from(match?.[1] ?? "", "base64");
+  if (!buffer.subarray(0, PNG_HEADER.length).equals(PNG_HEADER)) invalid(["signature"]);
+  return { buffer, contentType: "image/png" };
 }
 
 export function invalid(fields: string[]): never {

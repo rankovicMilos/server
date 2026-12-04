@@ -1,6 +1,20 @@
 -- Step 3: functions the backend calls to find and save patients.
--- Creates functions only: no table or row is changed by running this file.
+-- Adds and replaces functions. No details are changed or deleted.
 begin;
+
+-- Tablet keyboards type a curly apostrophe; match it with the straight one.
+create or replace function public.name_key(value text) returns text
+language sql immutable parallel safe as $$
+  select btrim(regexp_replace(
+    regexp_replace(
+      normalize(lower(replace(replace(regexp_replace(coalesce(value, ''), '[\u2019\u2018\u02BC\u00B4`]', '''', 'g'), 'Đ', 'dj'), 'đ', 'dj')), NFD),
+      '[̀-ͯ]', '', 'g'),
+    '\s+', ' ', 'g'))
+$$;
+
+-- "searchName" is stored, so rows holding such a character have to be recalculated (none today).
+update public.patients set "firstName" = "firstName"
+where "firstName" || "lastName" ~ '[\u2019\u2018\u02BC\u00B4`]';
 
 -- Active patients with that date of birth whose whole name matches, in either order.
 -- "searchName" is first + last + first, so one of the two spellings below equals it exactly.
@@ -139,12 +153,25 @@ declare
   v_now timestamp := now() at time zone 'utc';
 begin
   perform pg_advisory_xact_lock(hashtextextended('submission:' || p_submission_id, 0));
-  select "patientId" into v_existing from patient_intake where "submissionId" = p_submission_id;
+  -- Looked up on the signature documents, which are never overwritten, so an old retry is still recognised.
+  select "patientId" into v_existing from patient_documents
+  where description = 'submission:' || p_submission_id and "medicalDataId" is null;
   if found then
+    -- the same id with someone else's details is not a retry, and must not pass as saved
+    if v_existing not in (select m.id from matching_patients(
+         p_patient->>'firstName', p_patient->>'lastName', (p_patient->>'dateOfBirth')::date) m) then
+      raise exception 'submission_reused';
+    end if;
     return jsonb_build_object('patientId', v_existing, 'duplicate', true);
   end if;
 
   v_patient := save_patient(p_patient);
+
+  -- keep what an earlier intake said before it is replaced
+  insert into patient_audit_logs (id, "patientId", action, "tableName", "recordId", "oldValues", "newValues", description)
+  select gen_random_uuid()::text, i."patientId", 'update', 'patient_intake', i.id, to_jsonb(i), p_intake,
+    'UPDATE operation on patient_intake'
+  from patient_intake i where i."patientId" = v_patient.id;
 
   insert into patient_intake (
     id, "patientId", gender, "referralChannel", "referralChannelDetails",
@@ -163,10 +190,11 @@ begin
     "submissionId" = excluded."submissionId",
     "updatedAt" = excluded."updatedAt";
 
-  insert into patient_documents (id, "patientId", "fileName", "originalName", "fileType", "fileSize", "filePath", "documentType")
+  insert into patient_documents (id, "patientId", "fileName", "originalName", "fileType", "fileSize", "filePath", "documentType", description)
   values (
     gen_random_uuid()::text, v_patient.id, p_document->>'fileName', p_document->>'fileName',
-    p_document->>'fileType', (p_document->>'fileSize')::int, p_document->>'filePath', 'signature');
+    p_document->>'fileType', (p_document->>'fileSize')::int, p_document->>'filePath', 'signature',
+    'submission:' || p_submission_id);
 
   return jsonb_build_object('patientId', v_patient.id, 'duplicate', false);
 end $$;
@@ -184,13 +212,31 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('submission:' || p_submission_id, 0));
   select "patientId" into v_existing from patient_medical_data where "submissionId" = p_submission_id;
   if found then
+    if v_existing not in (select m.id from matching_patients(
+         p_patient->>'firstName', p_patient->>'lastName', (p_patient->>'dateOfBirth')::date) m) then
+      raise exception 'submission_reused';
+    end if;
     return jsonb_build_object('patientId', v_existing, 'duplicate', true);
   end if;
 
   v_patient := save_patient(p_patient);
 
-  insert into patient_medical_data
-  select * from jsonb_populate_record(null::patient_medical_data, p_record || jsonb_build_object(
+  -- Columns are listed so that a missing one is an error, never a silently dropped answer.
+  insert into patient_medical_data (
+    id, "patientId", "submissionId", "firstName", "lastName", "dateOfBirth", email, phone, epilepsy,
+    jaundice, hypertension, "pastIllnesses", "chronicDiseases", implants, "infectionHistory",
+    "bleedsLongerAfterCuts", "bleedingDisorders", "hypercoagulableState", "bronchialAsthma",
+    "tuberculosisHistory", "pepticUlcerSites", allergies, anesthesia, "otherDiseases",
+    "currentMedications", "surgeriesHistory", "cigarettesPerDay", "drinksAlcoholDaily", "usesDrugs",
+    "consentAcceptedAt", "createdAt", "updatedAt")
+  select
+    id, "patientId", "submissionId", "firstName", "lastName", "dateOfBirth", email, phone, epilepsy,
+    jaundice, hypertension, "pastIllnesses", "chronicDiseases", implants, "infectionHistory",
+    "bleedsLongerAfterCuts", "bleedingDisorders", "hypercoagulableState", "bronchialAsthma",
+    "tuberculosisHistory", "pepticUlcerSites", allergies, anesthesia, "otherDiseases",
+    "currentMedications", "surgeriesHistory", "cigarettesPerDay", "drinksAlcoholDaily", "usesDrugs",
+    "consentAcceptedAt", "createdAt", "updatedAt"
+  from jsonb_populate_record(null::patient_medical_data, p_record || jsonb_build_object(
     'id', p_record_id, 'patientId', v_patient.id, 'submissionId', p_submission_id,
     'firstName', v_patient."firstName", 'lastName', v_patient."lastName",
     'dateOfBirth', v_patient."dateOfBirth", 'email', v_patient.email, 'phone', v_patient.phone,
