@@ -85,7 +85,8 @@ export default class PatientService {
           const { buffer, contentType } = decodeBase64DataUrl(
             formData.signature,
           );
-          const fileName = `signature_${patient.firstName}_${patient.lastName}_${Date.now()}.png`;
+          // No patient name here: storage rejects some characters, and the folder already identifies them.
+          const fileName = `signature_${Date.now()}.png`;
 
           await this.db.createDocument(
             patient.id,
