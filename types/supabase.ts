@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "14.17"
   }
   public: {
     Tables: {
@@ -30,6 +30,7 @@ export type Database = {
           userId: string | null
           userName: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           description?: string | null
@@ -81,11 +82,13 @@ export type Database = {
           fileType: string
           id: string
           isEncrypted: boolean
+          medicalDataId: string | null
           originalName: string
           patientId: string
           uploadedAt: string
           uploadedBy: string | null
         }
+        ComputedFields: never
         Insert: {
           accessLevel?: string
           description?: string | null
@@ -96,6 +99,7 @@ export type Database = {
           fileType: string
           id: string
           isEncrypted?: boolean
+          medicalDataId?: string | null
           originalName: string
           patientId: string
           uploadedAt?: string
@@ -111,12 +115,20 @@ export type Database = {
           fileType?: string
           id?: string
           isEncrypted?: boolean
+          medicalDataId?: string | null
           originalName?: string
           patientId?: string
           uploadedAt?: string
           uploadedBy?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "patient_documents_medicalDataId_fkey"
+            columns: ["medicalDataId"]
+            isOneToOne: false
+            referencedRelation: "patient_medical_data"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "patient_documents_patientId_fkey"
             columns: ["patientId"]
@@ -126,6 +138,73 @@ export type Database = {
           },
         ]
       }
+      patient_intake: {
+        Row: {
+          createdAt: string
+          gender: string | null
+          id: string
+          isHipaaConsent: boolean
+          isTermsAccepted: boolean
+          patientId: string
+          referralChannel: string
+          referralChannelDetails: string
+          submissionId: string | null
+          updatedAt: string
+        }
+        ComputedFields: never
+        Insert: {
+          createdAt?: string
+          gender?: string | null
+          id: string
+          isHipaaConsent: boolean
+          isTermsAccepted: boolean
+          patientId: string
+          referralChannel?: string
+          referralChannelDetails?: string
+          submissionId?: string | null
+          updatedAt?: string
+        }
+        Update: {
+          createdAt?: string
+          gender?: string | null
+          id?: string
+          isHipaaConsent?: boolean
+          isTermsAccepted?: boolean
+          patientId?: string
+          referralChannel?: string
+          referralChannelDetails?: string
+          submissionId?: string | null
+          updatedAt?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "patient_intake_patientId_fkey"
+            columns: ["patientId"]
+            isOneToOne: true
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      patient_lookup_attempts: {
+        Row: {
+          createdAt: string
+          id: number
+          ip: string
+        }
+        ComputedFields: never
+        Insert: {
+          createdAt?: string
+          id?: never
+          ip: string
+        }
+        Update: {
+          createdAt?: string
+          id?: never
+          ip?: string
+        }
+        Relationships: []
+      }
       patient_medical_data: {
         Row: {
           bleedingDisorders: string
@@ -133,53 +212,60 @@ export type Database = {
           bronchialAsthma: boolean
           chronicDiseases: string
           cigarettesPerDay: number
+          consentAcceptedAt: string | null
           createdAt: string
           currentMedications: string
           dateOfBirth: string | null
           drinksAlcoholDaily: boolean
           email: string | null
           epilepsy: boolean
-          firstName: string
+          firstName: string | null
           hypercoagulableState: boolean
           hypertension: boolean
           id: string
           implants: string
           infectionHistory: string
           jaundice: boolean
-          lastName: string
+          lastName: string | null
           otherDiseases: string
           pastIllnesses: string
+          patientId: string | null
           pepticUlcerSites: string
           phone: string | null
+          submissionId: string | null
           surgeriesHistory: string
           tuberculosisHistory: string
           updatedAt: string
           usesDrugs: boolean
         }
+        ComputedFields: never
         Insert: {
           bleedingDisorders?: string
           bleedsLongerAfterCuts?: string
           bronchialAsthma?: boolean
           chronicDiseases?: string
           cigarettesPerDay?: number
+          consentAcceptedAt?: string | null
           createdAt?: string
           currentMedications?: string
           dateOfBirth?: string | null
           drinksAlcoholDaily?: boolean
           email?: string | null
           epilepsy?: boolean
-          firstName: string
+          firstName?: string | null
           hypercoagulableState?: boolean
           hypertension?: boolean
           id: string
           implants?: string
           infectionHistory?: string
           jaundice?: boolean
-          lastName: string
+          lastName?: string | null
           otherDiseases?: string
           pastIllnesses?: string
+          patientId?: string | null
           pepticUlcerSites?: string
           phone?: string | null
+          submissionId?: string | null
           surgeriesHistory?: string
           tuberculosisHistory?: string
           updatedAt: string
@@ -191,30 +277,41 @@ export type Database = {
           bronchialAsthma?: boolean
           chronicDiseases?: string
           cigarettesPerDay?: number
+          consentAcceptedAt?: string | null
           createdAt?: string
           currentMedications?: string
           dateOfBirth?: string | null
           drinksAlcoholDaily?: boolean
           email?: string | null
           epilepsy?: boolean
-          firstName?: string
+          firstName?: string | null
           hypercoagulableState?: boolean
           hypertension?: boolean
           id?: string
           implants?: string
           infectionHistory?: string
           jaundice?: boolean
-          lastName?: string
+          lastName?: string | null
           otherDiseases?: string
           pastIllnesses?: string
+          patientId?: string | null
           pepticUlcerSites?: string
           phone?: string | null
+          submissionId?: string | null
           surgeriesHistory?: string
           tuberculosisHistory?: string
           updatedAt?: string
           usesDrugs?: boolean
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "patient_medical_data_patientId_fkey"
+            columns: ["patientId"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       patients: {
         Row: {
@@ -234,16 +331,18 @@ export type Database = {
           gender: string | null
           id: string
           isActive: boolean
-          isHipaaConsent: boolean
-          isTermsAccepted: boolean
+          isHipaaConsent: boolean | null
+          isTermsAccepted: boolean | null
           lastName: string
           phone: string | null
-          referralChannel: string
-          referralChannelDetails: string
+          referralChannel: string | null
+          referralChannelDetails: string | null
+          searchName: string | null
           streetAddress: string
           updatedAt: string
           zipCode: string
         }
+        ComputedFields: never
         Insert: {
           city: string
           contactPersonEmail?: string | null
@@ -261,12 +360,13 @@ export type Database = {
           gender?: string | null
           id: string
           isActive?: boolean
-          isHipaaConsent: boolean
-          isTermsAccepted: boolean
+          isHipaaConsent?: boolean | null
+          isTermsAccepted?: boolean | null
           lastName: string
           phone?: string | null
-          referralChannel: string
-          referralChannelDetails: string
+          referralChannel?: string | null
+          referralChannelDetails?: string | null
+          searchName?: never
           streetAddress: string
           updatedAt: string
           zipCode: string
@@ -288,12 +388,13 @@ export type Database = {
           gender?: string | null
           id?: string
           isActive?: boolean
-          isHipaaConsent?: boolean
-          isTermsAccepted?: boolean
+          isHipaaConsent?: boolean | null
+          isTermsAccepted?: boolean | null
           lastName?: string
           phone?: string | null
-          referralChannel?: string
-          referralChannelDetails?: string
+          referralChannel?: string | null
+          referralChannelDetails?: string | null
+          searchName?: never
           streetAddress?: string
           updatedAt?: string
           zipCode?: string
@@ -305,7 +406,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      name_key: { Args: { value: string }; Returns: string }
     }
     Enums: {
       [_ in never]: never
@@ -316,11 +417,125 @@ export type Database = {
   }
 }
 
-type DefaultSchema = Database["public"]
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
 
-export type Tables<T extends keyof DefaultSchema["Tables"]> =
-  DefaultSchema["Tables"][T]["Row"]
-export type TablesInsert<T extends keyof DefaultSchema["Tables"]> =
-  DefaultSchema["Tables"][T]["Insert"]
-export type TablesUpdate<T extends keyof DefaultSchema["Tables"]> =
-  DefaultSchema["Tables"][T]["Update"]
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {},
+  },
+} as const
