@@ -30,20 +30,38 @@ export default class PatientService {
     formData: EmailFormData,
   ): Promise<PatientRegistrationResult> {
     try {
+      const dateOfBirth = formData.dateOfBirth
+        ? new Date(formData.dateOfBirth).toISOString()
+        : undefined;
+
       // Check if patient already exists
-      let patient = await this.db.findPatientByEmail(formData.email);
+      let patient = dateOfBirth
+        ? await this.db.findPatientByIdentity(
+            formData.firstName,
+            formData.lastName,
+            dateOfBirth,
+          )
+        : null;
       const isNewPatient = !patient;
+
+      const contactPerson = formData.contactPersonName
+        ? {
+            contactPersonName: formData.contactPersonName,
+            contactPersonRelationship: formData.contactPersonRelationship || null,
+            contactPersonPhone: formData.contactPersonPhone || null,
+            contactPersonEmail: formData.contactPersonEmail || null,
+          }
+        : null;
 
       if (!patient) {
         patient = await this.db.createPatient({
           firstName: formData.firstName,
           lastName: formData.lastName,
-          email: formData.email,
+          email: formData.email || null,
+          ...contactPerson,
           phone: formData.phone || "",
           gender: formData.gender || "",
-          dateOfBirth: formData.dateOfBirth
-            ? new Date(formData.dateOfBirth).toISOString()
-            : undefined,
+          dateOfBirth,
           emergencyContactName: formData.emergencyContactName || "",
           emergencyContactPhone: formData.emergencyContactPhone || "",
           emergencyContactRelationship:
@@ -57,6 +75,8 @@ export default class PatientService {
           isHipaaConsent: formData.hipaaConsent,
           isTermsAccepted: formData.treatmentConsent,
         });
+      } else if (contactPerson) {
+        patient = await this.db.updatePatient(patient.id, contactPerson);
       }
 
       // Create signature document if provided
@@ -126,7 +146,7 @@ export default class PatientService {
       title: "Patient Information",
       data: [
         { label: "Name", value: `${patient.firstName} ${patient.lastName}` },
-        { label: "Email", value: patient.email },
+        { label: "Email", value: patient.email || "Not provided" },
         { label: "Phone", value: patient.phone || "Not provided" },
         {
           label: "Date of Birth",
@@ -136,6 +156,21 @@ export default class PatientService {
         },
       ],
     });
+
+    if (patient.contactPersonName) {
+      sections.push({
+        title: "Contact Person",
+        data: [
+          { label: "Name", value: patient.contactPersonName },
+          {
+            label: "Relationship",
+            value: patient.contactPersonRelationship || "Not provided",
+          },
+          { label: "Phone", value: patient.contactPersonPhone || "Not provided" },
+          { label: "Email", value: patient.contactPersonEmail || "Not provided" },
+        ],
+      });
+    }
 
     // Emergency Contact
     sections.push({

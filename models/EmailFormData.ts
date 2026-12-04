@@ -9,6 +9,10 @@ export interface EmailFormData {
   city: string;
   country: string;
   zipCode: string;
+  contactPersonName?: string;
+  contactPersonRelationship?: string;
+  contactPersonPhone?: string;
+  contactPersonEmail?: string;
   emergencyContactName: string;
   emergencyContactPhone: string;
   emergencyContactRelationship: string;

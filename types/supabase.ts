@@ -219,10 +219,14 @@ export type Database = {
       patients: {
         Row: {
           city: string
+          contactPersonEmail: string | null
+          contactPersonName: string | null
+          contactPersonPhone: string | null
+          contactPersonRelationship: string | null
           country: string
           createdAt: string
           dateOfBirth: string | null
-          email: string
+          email: string | null
           emergencyContactName: string
           emergencyContactPhone: string
           emergencyContactRelationship: string
@@ -242,10 +246,14 @@ export type Database = {
         }
         Insert: {
           city: string
+          contactPersonEmail?: string | null
+          contactPersonName?: string | null
+          contactPersonPhone?: string | null
+          contactPersonRelationship?: string | null
           country: string
           createdAt?: string
           dateOfBirth?: string | null
-          email: string
+          email?: string | null
           emergencyContactName: string
           emergencyContactPhone: string
           emergencyContactRelationship: string
@@ -265,10 +273,14 @@ export type Database = {
         }
         Update: {
           city?: string
+          contactPersonEmail?: string | null
+          contactPersonName?: string | null
+          contactPersonPhone?: string | null
+          contactPersonRelationship?: string | null
           country?: string
           createdAt?: string
           dateOfBirth?: string | null
-          email?: string
+          email?: string | null
           emergencyContactName?: string
           emergencyContactPhone?: string
           emergencyContactRelationship?: string

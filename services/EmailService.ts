@@ -135,7 +135,7 @@ export default class EmailService {
           patientData.firstName || "Unknown"
         } ${patientData.lastName || "Patient"}`,
         html: EmailTemplate({ data: patientData }),
-        replyTo: patientData.email,
+        replyTo: patientData.email || patientData.contactPersonEmail,
       };
 
       const info = await this.transporter.sendMail(mailOptions);
@@ -144,7 +144,6 @@ export default class EmailService {
         success: true,
         message: "Patient registration submitted and email sent successfully",
         messageId: info.messageId,
-        patient: dbResult?.patient || null,
         isNewPatient: dbResult?.isNewPatient || false,
         savedToDatabase: !!dbResult,
       };

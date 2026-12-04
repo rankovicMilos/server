@@ -4,6 +4,41 @@ export interface EmailTemplateProps {
   data: EmailFormData;
 }
 
+const escapeHtml = (value = "") =>
+  value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+const isUnder18 = (dateOfBirth: string) => {
+  const adultOn = new Date(dateOfBirth);
+  adultOn.setFullYear(adultOn.getFullYear() + 18);
+  return new Date() < adultOn;
+};
+
+function contactPersonSection(data: EmailFormData) {
+  if (!data.contactPersonName) return "";
+  const rows = [
+    ["Name", data.contactPersonName],
+    ["Relationship", data.contactPersonRelationship],
+    ["Phone", data.contactPersonPhone],
+    ["Email", data.contactPersonEmail],
+  ]
+    .map(
+      ([label, value]) => `
+              <tr>
+                <td style="padding: 12px 0; border-bottom: 1px solid #e0e0e0; color: #736661; font-size: 14px; width: 40%; font-weight: 400;">${label}</td>
+                <td style="padding: 12px 0; border-bottom: 1px solid #e0e0e0; color: #333333; font-size: 14px; font-weight: 300;">${escapeHtml(value)}</td>
+              </tr>`,
+    )
+    .join("");
+  return `
+        <div style="margin-bottom: 30px;">
+          <h2 style="color: #736661; font-size: 20px; font-weight: 400; margin-bottom: 20px; border-bottom: 2px solid #736661; padding-bottom: 10px; letter-spacing: 0.3px;">
+            Contact Person
+          </h2>
+          <table style="width: 100%; border-collapse: collapse;"><tbody>${rows}
+          </tbody></table>
+        </div>`;
+}
+
 export function EmailTemplate({ data }: EmailTemplateProps) {
   return `
     <div style="font-family: 'Inter', 'Helvetica Neue', 'Segoe UI', -apple-system, BlinkMacSystemFont, Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; font-weight: 300;">
@@ -83,6 +118,8 @@ export function EmailTemplate({ data }: EmailTemplateProps) {
           </table>
         </div>
 
+        ${contactPersonSection(data)}
+
         <!-- Emergency Contact Section -->
         <div style="margin-bottom: 30px;">
           <h2 style="color: #736661; font-size: 20px; font-weight: 400; margin-bottom: 20px; border-bottom: 2px solid #736661; padding-bottom: 10px; letter-spacing: 0.3px;">
@@ -146,6 +183,11 @@ export function EmailTemplate({ data }: EmailTemplateProps) {
           <h2 style="color: #736661; font-size: 20px; font-weight: 400; margin-bottom: 20px; border-bottom: 2px solid #736661; padding-bottom: 10px; letter-spacing: 0.3px;">
             Signature
           </h2>
+          ${
+            data.contactPersonName && isUnder18(data.dateOfBirth)
+              ? `<p style="color: #333333; font-size: 14px;">Signed by ${escapeHtml(data.contactPersonName)} (${escapeHtml(data.contactPersonRelationship)})</p>`
+              : ""
+          }
 
           <div style="background-color: #f5f5f5; padding: 20px; border-radius: 8px; text-align: center; width: 100%; box-sizing: border-box;">
             <img 
