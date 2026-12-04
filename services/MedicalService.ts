@@ -76,6 +76,8 @@ export default class MedicalService {
     formData: any,
   ): Promise<MedicalFormSubmissionResult> {
     const id = randomUUID();
+    // Map first: input it cannot read must fail before anything is uploaded.
+    const data = toMedicalData(formData);
 
     // Signature first, and let a failure through: nothing is saved yet, so the patient can resubmit.
     // shortcut: a failed insert leaves an unused file in the bucket.
@@ -90,10 +92,7 @@ export default class MedicalService {
       );
     }
 
-    const record = await this.db.createMedicalData({
-      id,
-      ...toMedicalData(formData),
-    });
+    const record = await this.db.createMedicalData({ id, ...data });
 
     return { record, isNewRecord: true };
   }

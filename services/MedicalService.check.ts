@@ -52,6 +52,11 @@ async function checkSaving() {
   assert.strictEqual(saved.length, 0);
 
   storageDown = false;
+  await assert.rejects(
+    service.processMedicalFormSubmission({ ...form, dateOfBirth: "not a date" }),
+  );
+  assert.strictEqual(paths.length, 0);
+
   await service.processMedicalFormSubmission(form);
   assert.deepStrictEqual(paths, [`signatures/medical/${saved[0].id}.png`]);
   console.log("medical mapping and saving checks passed");
