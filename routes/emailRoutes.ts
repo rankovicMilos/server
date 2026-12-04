@@ -1,5 +1,6 @@
 import express from "express";
 import EmailController from "../controllers/EmailController";
+import { clinicOnly } from "../lib/ipAllowlist";
 
 const router = express.Router();
 
@@ -128,6 +129,18 @@ function setupEmailRoutes(emailController: EmailController): express.Router {
    *                   zipCode:
    *                     type: string
    *                     description: Patient's zip code
+   *                   contactPersonName:
+   *                     type: string
+   *                     description: Designated contact person (required by the form for minors)
+   *                   contactPersonRelationship:
+   *                     type: string
+   *                     description: Contact person's relationship to the patient
+   *                   contactPersonPhone:
+   *                     type: string
+   *                     description: Contact person's phone
+   *                   contactPersonEmail:
+   *                     type: string
+   *                     description: Contact person's email
    *                   emergencyContactName:
    *                     type: string
    *                     description: Emergency contact name
@@ -179,6 +192,7 @@ function setupEmailRoutes(emailController: EmailController): express.Router {
    */
   router.post(
     "/send-patient-questionnaire",
+    clinicOnly,
     emailController.sendPatientQuestionnaire.bind(emailController)
   );
 

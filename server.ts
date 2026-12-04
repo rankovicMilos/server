@@ -12,6 +12,7 @@ import MedicalService from "./services/MedicalService";
 import EmailService from "./services/EmailService";
 import setupEmailRoutes from "./routes/emailRoutes";
 import swaggerSpec from "./swagger/swagger";
+import { clinicOnly } from "./lib/ipAllowlist";
 
 dotenv.config();
 
@@ -76,7 +77,8 @@ app.use((req, res, next) => {
 app.options("*", cors(corsOptions));
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
-app.use("/swagger", swaggerUI.serve, swaggerUI.setup(swaggerSpec));
+// Patient intake and internals are reachable only from the clinic network.
+app.use("/swagger", clinicOnly, swaggerUI.serve, swaggerUI.setup(swaggerSpec));
 
 // Initialize services with dependency injection
 async function initializeServices() {
@@ -110,7 +112,7 @@ function setupRoutes(
 ) {
   app.use("/api", setupEmailRoutes(emailController));
 
-  app.get("/api/db-health", async (_req: Request, res: Response) => {
+  app.get("/api/db-health", clinicOnly, async (_req: Request, res: Response) => {
     try {
       const health = await databaseService.healthCheck();
       res.json({ database: health, timestamp: new Date().toISOString() });

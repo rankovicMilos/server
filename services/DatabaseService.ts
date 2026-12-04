@@ -75,20 +75,31 @@ export default class DatabaseService {
     return data;
   }
 
-  async findPatientByEmail(
-    email: string,
+  // E-mail is not an identity: siblings may share a parent's address or have none.
+  async findPatientByIdentity(
+    firstName: string,
+    lastName: string,
+    dateOfBirth: string,
   ): Promise<PatientMarketingData | null> {
     const { data, error } = await this.supabase
       .from("patients")
       .select()
-      .eq("email", email)
-      .maybeSingle();
+      .eq("dateOfBirth", dateOfBirth)
+      .order("createdAt", { ascending: true });
 
     if (error) {
-      console.error("Error finding patient by email:", error);
+      console.error("Error finding patient:", error);
       throw error;
     }
-    return data;
+    const normalize = (name: string) =>
+      name.normalize("NFC").trim().toLowerCase();
+    return (
+      data.find(
+        (p) =>
+          normalize(p.firstName) === normalize(firstName) &&
+          normalize(p.lastName) === normalize(lastName),
+      ) ?? null
+    );
   }
 
   async updatePatient(
