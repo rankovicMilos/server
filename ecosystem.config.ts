@@ -8,7 +8,7 @@ module.exports = {
       watch: false,
       env: {
         NODE_ENV: "production",
-        PORT: 3000, // Choose any port you like
+        PORT: 3005, // Choose any port you like
       },
     },
   ],
