@@ -26,11 +26,13 @@ assert(!isAllowedIp("203.0.113.8", "oops"));
 const app = express();
 app.use(express.json());
 const reached = (_req: unknown, res: express.Response) => res.json({ reached: true });
-app.use("/api", setupEmailRoutes({ sendMedicalForm: reached, sendPatientQuestionnaire: reached, healthCheck: reached } as any));
+app.use("/api", setupEmailRoutes({ sendMedicalForm: reached, sendPatientQuestionnaire: reached, searchPatient: reached, healthCheck: reached } as any));
 process.env.CLINIC_ALLOWED_IPS = "203.0.113.7";
 const server = app.listen(0, "127.0.0.1", async () => {
   const { port } = server.address() as AddressInfo;
   for (const path of [
+    "/api/send-medical-form",
+    "/api/patient-search",
     "/api/send-patient-questionnaire",
     "/api//send-patient-questionnaire",
     "/API/Send-Patient-Questionnaire/",

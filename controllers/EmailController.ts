@@ -1,15 +1,36 @@
 import { Request, Response } from "express";
 import EmailService from "../services/EmailService";
+import PatientService from "../services/PatientService";
+import { FormError } from "../lib/patientForm";
+import { clientIp } from "../lib/ipAllowlist";
 
 /**
  * Email Controller
  * Handles HTTP requests related to email operations
  */
 export default class EmailController {
-  private readonly emailService: EmailService;
+  constructor(
+    private readonly emailService: EmailService,
+    private readonly patientService: PatientService,
+  ) {}
 
-  constructor(emailService: EmailService) {
-    this.emailService = emailService;
+  // A FormError carries what the form may show. Anything else stays in the log.
+  private fail(res: Response, error: unknown, message: string): Response {
+    if (error instanceof FormError) {
+      return res.status(error.status).json({ success: false, ...error.body });
+    }
+    console.error(message, error);
+    return res.status(500).json({ success: false, message });
+  }
+
+  async searchPatient(req: Request, res: Response): Promise<Response> {
+    res.set("Cache-Control", "no-store");
+    try {
+      const result = await this.patientService.search(clientIp(req), req.body);
+      return res.json({ success: true, ...result });
+    } catch (error) {
+      return this.fail(res, error, "The search did not work. Please try again.");
+    }
   }
 
   /**
@@ -34,11 +55,7 @@ export default class EmailController {
       );
       return res.json(result);
     } catch (error) {
-      console.error("Error saving medical form:", error);
-      return res.status(500).json({
-        success: false,
-        message: "The form could not be saved. Please tell the reception.",
-      });
+      return this.fail(res, error, "The form could not be saved. Please tell the reception.");
     }
   }
 
@@ -67,11 +84,7 @@ export default class EmailController {
       );
       return res.json(result);
     } catch (error) {
-      return res.status(500).json({
-        success: false,
-        message: "Failed to send patient registration email",
-        error: (error as Error).message,
-      });
+      return this.fail(res, error, "The form could not be saved. Please tell the reception.");
     }
   }
 

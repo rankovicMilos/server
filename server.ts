@@ -102,7 +102,7 @@ async function initializeServices() {
     console.error("❌ Email service init failed:", error);
   }
 
-  const emailController = new EmailController(emailService);
+  const emailController = new EmailController(emailService, patientService);
   return { emailController, databaseService };
 }
 
