@@ -1,6 +1,6 @@
 // Run: npx tsx services/MedicalService.check.ts
 import assert from "assert";
-import { toMedicalData } from "./MedicalService";
+import MedicalService, { toMedicalData } from "./MedicalService";
 
 // Keys are the question ids the medical form sends.
 const filled = toMedicalData({
@@ -34,4 +34,26 @@ assert.strictEqual(empty.infectionHistory, "");
 assert.strictEqual(empty.anesthesia, "no");
 assert.strictEqual(empty.bleedsLongerAfterCuts, "no");
 assert.strictEqual(toMedicalData({ anesthesia: true }).anesthesia, "yes");
-console.log("medical mapping checks passed");
+// A failed signature upload must fail the submission before anything is saved.
+async function checkSaving() {
+  const saved: any[] = [];
+  const paths: string[] = [];
+  let storageDown = true;
+  const service = new MedicalService({
+    uploadToBucket: async (path: string) => {
+      if (storageDown) throw new Error("storage down");
+      paths.push(path);
+    },
+    createMedicalData: async (data: any) => (saved.push(data), data),
+  } as any);
+  const form = { signature: "data:image/png;base64,AAAA" };
+
+  await assert.rejects(service.processMedicalFormSubmission(form));
+  assert.strictEqual(saved.length, 0);
+
+  storageDown = false;
+  await service.processMedicalFormSubmission(form);
+  assert.deepStrictEqual(paths, [`signatures/medical/${saved[0].id}.png`]);
+  console.log("medical mapping and saving checks passed");
+}
+checkSaving();

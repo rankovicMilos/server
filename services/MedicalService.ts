@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto";
 import { Tables } from "../types/supabase";
 import DatabaseService from "./DatabaseService";
 import { decodeBase64DataUrl } from "../lib/utils";
@@ -74,25 +75,25 @@ export default class MedicalService {
   async processMedicalFormSubmission(
     formData: any,
   ): Promise<MedicalFormSubmissionResult> {
-    const record = await this.db.createMedicalData(toMedicalData(formData));
+    const id = randomUUID();
 
-    // Upload signature to storage. There's no `patients` row backing a medical-only
-    // submission, so this stores directly to the bucket rather than via a
-    // patient_documents record (which has a required FK to patients.id).
+    // Signature first, and let a failure through: nothing is saved yet, so the patient can resubmit.
+    // shortcut: a failed insert leaves an unused file in the bucket.
     if (formData.signature) {
-      try {
-        const { buffer, contentType } = decodeBase64DataUrl(formData.signature);
-        const extension = contentType.split("/")[1] || "png";
-        await this.db.uploadToBucket(
-          `signatures/medical/${record.id}.${extension}`,
-          buffer,
-          contentType,
-        );
-      } catch (uploadError) {
-        console.error("Error uploading signature to storage:", uploadError);
-        // Don't fail the submission if the signature upload fails
-      }
+      const { buffer, contentType } = decodeBase64DataUrl(formData.signature);
+      const extension = contentType.split("/")[1] || "png";
+      // There is no `patients` row behind a medical-only submission, so no patient_documents record.
+      await this.db.uploadToBucket(
+        `signatures/medical/${id}.${extension}`,
+        buffer,
+        contentType,
+      );
     }
+
+    const record = await this.db.createMedicalData({
+      id,
+      ...toMedicalData(formData),
+    });
 
     return { record, isNewRecord: true };
   }
