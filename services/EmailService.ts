@@ -65,36 +65,17 @@ export default class EmailService {
    * @returns Email send result
    */
   async sendMedicalFormEmail(formData: any, lang?: string): Promise<any> {
-    try {
-      if (!formData) {
-        throw new Error("Form data is required");
-      }
-
-      let savedToDatabase = false;
-
-      // Persist the medical history to the database if a medical service is available
-      if (this.medicalService) {
-        try {
-          await this.medicalService.processMedicalFormSubmission(formData);
-          savedToDatabase = true;
-        } catch (dbError) {
-          console.error(
-            "Database save failed, but continuing with email:",
-            dbError,
-          );
-          // Continue with email even if database save fails
-        }
-      }
-
-      return {
-        success: true,
-        message: "Form submitted",
-        savedToDatabase,
-      };
-    } catch (error) {
-      console.error("Error sending email:", error);
-      throw error;
+    if (!formData) {
+      throw new Error("Form data is required");
     }
+    if (!this.medicalService) {
+      throw new Error("Medical service is not available");
+    }
+
+    // No email is sent for this form, so a failed save has to reach the patient.
+    await this.medicalService.processMedicalFormSubmission(formData);
+
+    return { success: true, message: "Form submitted", savedToDatabase: true };
   }
 
   /**
