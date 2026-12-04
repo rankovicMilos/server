@@ -20,5 +20,7 @@ export interface EmailFormData {
   referralDetails?: string;
   hipaaConsent: boolean;
   treatmentConsent: boolean;
-  signature: string; // Base64 encoded image
+  signature: string; // PNG data URL
+  submissionId: string; // one UUID per filled-in form
+  removeContactPerson?: boolean;
 }

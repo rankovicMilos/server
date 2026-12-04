@@ -11,10 +11,8 @@ import { EmailTemplate } from "../lib/emailTemplate";
 interface EmailResult {
   success: boolean;
   message: string;
-  messageId: string;
-  patient?: any;
-  isNewPatient?: boolean;
-  savedToDatabase?: boolean;
+  savedToDatabase: boolean;
+  emailSent?: boolean;
 }
 
 interface MailOptions {
@@ -93,21 +91,17 @@ export default class EmailService {
         throw new Error("Patient data is required");
       }
 
-      let dbResult = null;
-
-      // If patient service is available, process and save to database
-      if (this.patientService) {
-        try {
-          dbResult =
-            await this.patientService.processPatientRegistration(patientData);
-        } catch (dbError) {
-          console.error(
-            "Database save failed, but continuing with email:",
-            dbError,
-          );
-          // Continue with email even if database save fails
-        }
+      if (!this.patientService) {
+        throw new Error("Patient service is not available");
       }
+      // Save first: a failed save has to reach the patient.
+      const saved = await this.patientService.processPatientRegistration(patientData);
+      const done = {
+        success: true,
+        message: "Patient registration submitted",
+        savedToDatabase: true,
+      };
+      if (saved.duplicate) return done;
 
       const mailOptions: MailOptions = {
         from: process.env.EMAIL_USER || "",
@@ -119,17 +113,16 @@ export default class EmailService {
         replyTo: patientData.email || patientData.contactPersonEmail,
       };
 
-      const info = await this.transporter.sendMail(mailOptions);
-
-      return {
-        success: true,
-        message: "Patient registration submitted and email sent successfully",
-        messageId: info.messageId,
-        isNewPatient: dbResult?.isNewPatient || false,
-        savedToDatabase: !!dbResult,
-      };
+      // The data is saved by now, so a failed e-mail must not ask the patient to start over.
+      try {
+        await this.transporter.sendMail(mailOptions);
+        return { ...done, emailSent: true };
+      } catch (emailError) {
+        console.error("Saved, but the notification e-mail failed:", emailError);
+        return { ...done, emailSent: false };
+      }
     } catch (error) {
-      console.error("Error sending patient registration email:", error);
+      console.error("Error processing patient registration:", error);
       throw error;
     }
   }

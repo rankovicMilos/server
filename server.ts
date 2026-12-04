@@ -46,10 +46,8 @@ const corsOptions: cors.CorsOptions = {
 
     if (allowedOrigins.includes(origin)) return callback(null, true);
 
-    // (Optional) allow Vercel preview URLs
-    const vercelPreview = /^https:\/\/[a-z0-9-]+\.vercel\.app$/i;
-    if (vercelPreview.test(origin)) return callback(null, true);
-
+    // No wildcard for preview URLs: anyone can publish a *.vercel.app page, and from a
+    // clinic device it would pass the network restriction and read search results.
     return callback(new Error(`Not allowed by CORS: ${origin}`));
   },
   credentials: false,
@@ -102,7 +100,7 @@ async function initializeServices() {
     console.error("❌ Email service init failed:", error);
   }
 
-  const emailController = new EmailController(emailService);
+  const emailController = new EmailController(emailService, patientService);
   return { emailController, databaseService };
 }
 

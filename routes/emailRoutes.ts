@@ -77,6 +77,7 @@ function setupEmailRoutes(emailController: EmailController): express.Router {
    */
   router.post(
     "/send-medical-form",
+    clinicOnly,
     emailController.sendMedicalForm.bind(emailController)
   );
 
@@ -194,6 +195,35 @@ function setupEmailRoutes(emailController: EmailController): express.Router {
     "/send-patient-questionnaire",
     clinicOnly,
     emailController.sendPatientQuestionnaire.bind(emailController)
+  );
+
+  /**
+   * @swagger
+   * /api/patient-search:
+   *   post:
+   *     summary: Find one patient's basic details by name and date of birth
+   *     description: Returns status found, not_found or ambiguous. Never returns health data. 429 after 20 failed searches in 15 minutes.
+   *     tags: [Patient Questionnaire]
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             type: object
+   *             required: [firstName, lastName, dateOfBirth]
+   *             properties:
+   *               firstName: { type: string }
+   *               lastName: { type: string }
+   *               dateOfBirth: { type: string, description: YYYY-MM-DD }
+   *     responses:
+   *       200: { description: Search result }
+   *       400: { description: Missing or invalid details }
+   *       429: { description: Too many failed searches }
+   */
+  router.post(
+    "/patient-search",
+    clinicOnly,
+    emailController.searchPatient.bind(emailController),
   );
 
   /**

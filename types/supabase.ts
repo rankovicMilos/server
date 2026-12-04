@@ -413,6 +413,18 @@ export type Database = {
     }
     Functions: {
       name_key: { Args: { value: string }; Returns: string }
+      search_patient: {
+        Args: { p_ip: string; p_first: string; p_last: string; p_dob: string }
+        Returns: Json
+      }
+      save_intake: {
+        Args: { p_submission_id: string; p_patient: Json; p_intake: Json; p_document: Json }
+        Returns: Json
+      }
+      save_medical: {
+        Args: { p_submission_id: string; p_record_id: string; p_patient: Json; p_record: Json; p_document: Json }
+        Returns: Json
+      }
     }
     Enums: {
       [_ in never]: never
