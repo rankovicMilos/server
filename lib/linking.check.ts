@@ -45,10 +45,26 @@ create table patient_audit_logs(id text primary key, "patientId" text not null, 
 async function main() {
   const pg = new PGlite();
   await pg.exec(BASE);
+  // An intake patient saved the old way, before linking.
+  await pg.exec(`insert into patients values ('legacy-1', 'Ana', 'Ilić', null, null, '1990-01-01', '2026-11-01 12:00', '2026-11-02',
+    true, 'Beograd', 'RS', true, true, 'google', '', 'Ulica 1', '11000', 'Marko', '060', 'brother', 'female')`);
   for (const file of ["2026-12-04-medical-answers", "2026-12-05-patient-linking", "2026-12-06-linking-functions"]) {
     await pg.exec(fs.readFileSync(`migrations/${file}.sql`, "utf8"));
   }
   await pg.exec(fs.readFileSync("migrations/2026-12-06-linking-functions.sql", "utf8")); // safe to run twice
+
+  // Switch over: copies old intake answers once; a medical-only patient gets no intake row.
+  await pg.exec(`insert into patients (id, "firstName", "lastName", "updatedAt", city, country, "streetAddress", "zipCode",
+    "emergencyContactName", "emergencyContactPhone", "emergencyContactRelationship") values
+    ('medical-only', 'Ivo', 'Ivić', now(), '', '', '', '', '', '', '')`);
+  const switchOver = fs.readFileSync("migrations/2026-12-07-switch-over.sql", "utf8");
+  await pg.exec(switchOver);
+  await pg.exec(switchOver);
+  const copied = await pg.query<{ patientId: string; gender: string; referralChannel: string; createdAt: Date }>(
+    `select "patientId", gender, "referralChannel", "createdAt" from patient_intake`);
+  assert.deepStrictEqual(copied.rows.map((r) => [r.patientId, r.gender, r.referralChannel]), [["legacy-1", "female", "google"]]);
+  assert.strictEqual(copied.rows[0].createdAt.toISOString().slice(0, 10), "2026-11-01");
+  await pg.exec(`delete from patient_intake; delete from patients`);
 
   const uploads: string[] = [];
   let storageDown = false;
